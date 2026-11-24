@@ -7,9 +7,7 @@ import { ArrowRightIcon, CoupleIcon, ShieldCheckIcon } from '@/components/shared
 /**
  * BEAT 12 · STICKY CTA  (page chrome, a weld: not gated)
  *
- * The conditional version from the library: hidden while the hero is on
- * screen (its own CTA is right there), shown once the reader is past it,
- * and hidden again when the finale arrives, so the peak and the footer
+ * Shown from page load on all devices, and hidden when the finale arrives, so the peak and the footer
  * LAUNCH folds into it are never covered. Because it steps aside at the
  * end, it needs no reserved height on the page.
  *
@@ -19,27 +17,17 @@ import { ArrowRightIcon, CoupleIcon, ShieldCheckIcon } from '@/components/shared
  * button are gone: the reference carries neither, and three competing
  * elements on one line left the button too narrow to hold its own label.
  *
- * Fail-safe: server-renders hidden. If JS never runs, the bar never shows,
- * and every section already has its own CTA. Hidden means inert: aria-hidden
+ * Server-renders visible. Hidden (at the finale) means inert: aria-hidden
  * and out of the tab order, so a keyboard user never lands on an
  * off-screen link.
  */
 export function StickyCta() {
-  const [pastHero, setPastHero] = useState(false);
   const [atFinale, setAtFinale] = useState(false);
 
   useEffect(() => {
-    const hero = document.getElementById('top');
     const finale = document.getElementById('finale');
     const obs: IntersectionObserver[] = [];
 
-    if (hero) {
-      const io = new IntersectionObserver(([e]) => setPastHero(!e.isIntersecting && e.boundingClientRect.top < 0), {
-        threshold: 0,
-      });
-      io.observe(hero);
-      obs.push(io);
-    }
     if (finale) {
       const io = new IntersectionObserver(([e]) => setAtFinale(e.isIntersecting), { threshold: 0 });
       io.observe(finale);
@@ -48,7 +36,8 @@ export function StickyCta() {
     return () => obs.forEach((o) => o.disconnect());
   }, []);
 
-  const on = pastHero && !atFinale;
+  // Visible from first paint; only steps aside at the finale.
+  const on = !atFinale;
 
   return (
     <div className={`sdp-stuck${on ? ' on' : ''}`} aria-hidden={!on}>
