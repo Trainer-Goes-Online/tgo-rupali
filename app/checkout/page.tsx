@@ -32,7 +32,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { business, bumpLabel, feeLabel, inrLabel, site } from '@/lib/site';
 import {
   OFFER_PENDING,
-  PROGRAMME_TITLE,
   START_COVERS,
   START_SCOPE,
   START_TITLE,
@@ -722,14 +721,16 @@ function OrderSummary({
   onRemoveBump: () => void;
   total: string;
 }) {
+  // Mobile only: the green scope note starts minimised, the lead item stays
+  // visible with the chevron inside it. Above 1000px the chevron is hidden (see checkout.css).
+  const [open, setOpen] = useState(false);
   return (
-    <div className="sum">
-      <div>
+    <div className={`sum${open ? ' is-open' : ''}`}>
+      <div className="sum-head">
         <p className="pay-eyebrow">ORDER SUMMARY</p>
         <span className="sum-title">What you are paying for</span>
       </div>
-
-      <div className="sum-lead">
+      <div className="sum-lead sum-lead-main" onClick={() => setOpen((v) => !v)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="sum-lead-chip"
@@ -744,6 +745,17 @@ function OrderSummary({
           <span>With Dt. Rupali Nayak, clinical dietitian</span>
         </span>
         <span className="sum-lead-price">{feeLabel}</span>
+        <button
+          type="button"
+          className="sum-toggle"
+          aria-expanded={open}
+          aria-controls="sum-scope"
+          aria-label={open ? 'Hide what this covers' : 'Show what this covers'}
+        >
+          <svg className="sum-toggle-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
       </div>
 
       {bump && (
@@ -804,13 +816,9 @@ function OrderSummary({
           likeliest chargeback on this funnel is a buyer who pays ₹97 and
           believes they have joined the 90-day programme. It is a placeholder
           because the client has not said which it is. */}
-      <div className="sum-scope">
+      <div className="sum-scope" id="sum-scope">
         <b>What this {feeLabel} covers</b>
         <p>{START_SCOPE}</p>
-        <p>
-          The {PROGRAMME_TITLE} itself is described on the previous page and is
-          priced separately.
-        </p>
       </div>
     </div>
   );

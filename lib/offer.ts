@@ -24,7 +24,7 @@ export const START_COVERS: string[] = [
 
 /** Refund Policy clause 1, in the buyer's direction of reading. */
 export const START_SCOPE =
-  'The ₹97 is a one-time booking fee for your initial 1:1 consultation. Because it secures your slot, it is non-refundable. It is separate from the 90-day programme, which you may choose to enrol into after your consultation and which carries its own Money-Back Guarantee.';
+  'The ₹97 books your consultation with Rupali. Whether to enrol in the 90-Day Fertility Programme is decided after your consultation.';
 
 /* THE PROGRAMME FEE IS DELIBERATELY NOT HERE (Atul, 23 Sep 2026: "we never
    tell the program fee in the vsl"). This site sells ONE thing, the ₹97

@@ -733,6 +733,21 @@
    The breakdown, the total band and the method tile are desktop only; the
    docked bar carries the total on mobile. Kept after the rules it overrides:
    same specificity, so source order decides. */
+/* Collapsible scope note. The chevron lives inside the lead item and only
+   exists below 1000px; above it the note is always shown. */
+.rn-pay .sum-toggle { display: none; }
+@media (max-width: 999px) {
+  .rn-pay .sum-lead-main { cursor: pointer; align-items: center; }
+  .rn-pay .sum-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto; appearance: none; background: none; border: 0;
+    padding: 4px; margin: 0 -2px 0 0; color: var(--brand); cursor: pointer;
+  }
+  .rn-pay .sum-toggle-caret { transition: transform .25s ease; }
+  .rn-pay .sum.is-open .sum-toggle-caret { transform: rotate(180deg); }
+  .rn-pay .sum-scope { display: none; }
+  .rn-pay .sum.is-open .sum-scope { display: block; }
+}
 @media (max-width: 999px) {
   .rn-pay .sum-title,
   .rn-pay .sum-details,
