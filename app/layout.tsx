@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Fraunces, Manrope } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 /* The shared footer's stylesheet. It loads from the ROOT layout because the
    footer renders on every surface (folded into the landing finale, and as a
@@ -13,17 +13,21 @@ import MetaPixel from '@/components/shared/MetaPixel';
 
 /* Both variables go on <html>: the tokens that read them are declared on
    :root, and on <body> every font-family would silently fall back. */
-const display = Fraunces({
-  subsets: ['latin'],
-  style: ['normal', 'italic'],
-  axes: ['opsz', 'WONK'],
+/* Self-hosted so the build never fetches from Google Fonts (a bad response
+   there failed a Vercel build). Latin, variable: Fraunces carries wght, opsz
+   and WONK; Manrope carries wght 400 to 800. */
+const display = localFont({
+  src: [
+    { path: '../public/fonts/fraunces-latin.woff2', weight: '100 900', style: 'normal' },
+    { path: '../public/fonts/fraunces-italic-latin.woff2', weight: '100 900', style: 'italic' },
+  ],
   variable: '--font-display',
   display: 'swap',
 });
 
-const body = Manrope({
-  weight: ['400', '500', '600', '700', '800'],
-  subsets: ['latin'],
+const body = localFont({
+  src: '../public/fonts/manrope-latin.woff2',
+  weight: '400 800',
   variable: '--font-manrope',
   display: 'swap',
 });
