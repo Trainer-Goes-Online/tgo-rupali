@@ -3,16 +3,11 @@
 /**
  * /checkout  ·  the ₹97 start.
  *
- * Built to the house checkout anatomy: a header with a way back, a centred
- * masthead, then a two-column body with the form on the left and a STICKY
- * order summary on the right that becomes a compact card above the form on a
- * phone. It declares no colour of its own: everything comes from :root via
- * app/checkout.css.
- *
- * ⚠️ WHAT THE ₹97 BUYS IS NOT IN THE SOURCE COPY. Every string describing it
- * comes from lib/offer.ts, where it is a visible placeholder, and the pending
- * banner at the top of this page renders until those are filled. Nothing here
- * invents a product name, a scope or a second price.
+ * Same structure as sanobar-highticket's checkout: progress steps, who the
+ * call is with, what the fee covers (collapsed on a phone), the form, one
+ * line on waiting for the calendar, the button, three trust pointers. From
+ * 1000px the who/what panel is a sticky right column. Colours come only from
+ * :root via app/checkout.css.
  *
  * THE FLOW:
  *   mount            -> trackBeginCheckout() + trackAddToCart()
@@ -30,12 +25,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { business, bumpLabel, feeLabel, inrLabel, site } from '@/lib/site';
-import {
-  OFFER_PENDING,
-  START_COVERS,
-  START_SCOPE,
-  START_TITLE,
-} from '@/lib/offer';
+import { OFFER_PENDING, START_TITLE } from '@/lib/offer';
 import { collectSignals } from '@/lib/client-signals';
 import {
   trackAddToCart,
@@ -46,12 +36,10 @@ import { asset } from '@/components/shared/asset-version';
 import { SiteFooter } from '@/components/shared/SiteFooter';
 import { PaymentLogos } from '@/components/shared/PaymentLogos';
 import {
-  AlertIcon,
   ArrowRightIcon,
   CardIcon,
   CheckIcon,
   LockIcon,
-  ShieldCheckIcon,
   StarIcon,
 } from '@/components/shared/icons';
 
@@ -125,7 +113,27 @@ const OCCUPATIONS = [
    NEXT_PUBLIC_BUMP_FEE via lib/site.ts and is re-derived on the server, so the
    browser only ever says yes or no. */
 const BUMP_TITLE = '4 Fertility Guides';
-const BUMP_HEADLINE = '4 ready-to-use guides to support your fertility journey.';
+const BUMP_HEADLINE = 'Add the 4 Fertility Guides';
+const BUMP_SUB = '4 ready-to-use guides to support your fertility journey.';
+
+const INCLUDED: { n: string; t: string; d: string }[] = [
+  { n: '01', t: 'Your 1:1 slot with Rupali', d: 'Booked directly with Dt. Rupali Nayak.' },
+  {
+    n: '02',
+    t: 'Your starting point',
+    d: 'Your fertility history, reports, hormones, cycle and lifestyle, looked at together.',
+  },
+  {
+    n: '03',
+    t: 'Your fertility health markers',
+    d: 'The markers the 90-day programme would work towards, agreed with you.',
+  },
+  {
+    n: '04',
+    t: 'Your choice, after the call',
+    d: 'You decide on the programme only after this consultation.',
+  },
+];
 /* Names match the PDFs the buyer downloads (FitWithRupali_Guide1..4), so the
    checkout, the confirmation email and the files all say the same thing. */
 type GuideIcon = 'foods' | 'kitchen' | 'tea' | 'his';
@@ -208,7 +216,6 @@ type Fields = {
   firstName: string;
   lastName: string;
   email: string;
-  city: string;
   country: string; // ISO-2
   phone: string;
   occupation: string;
@@ -219,7 +226,6 @@ export default function CheckoutPage() {
     firstName: '',
     lastName: '',
     email: '',
-    city: '',
     country: 'in',
     phone: '',
     occupation: '',
@@ -227,15 +233,21 @@ export default function CheckoutPage() {
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
-  /* The post-payment acknowledgement. It exists because of a real failure mode
-     on this exact flow: Razorpay's handler only fires once the sheet has
-     settled, and a buyer who closes the tab on seeing "success" never reaches
-     /book-a-call. They have paid and have no slot, and the first anyone knows
-     is a support message. */
-  const [ack, setAck] = useState(false);
   /* Off by default: a pre-ticked add-on is a chargeback waiting to happen. */
   const [bump, setBump] = useState(false);
   const totalLabel = inrLabel(site.feeInr + (bump ? site.bumpInr : 0));
+
+  /* The sticky button shows only while the inline one is off screen, so the
+     page never shows two copies of the same CTA at once. */
+  const ctaRef = useRef<HTMLButtonElement | null>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   /* ARRIVAL. GA4 gets begin_checkout, Meta gets AddToCart. InitiateCheckout
      deliberately does NOT fire here: it waits until the details are valid and
@@ -256,7 +268,6 @@ export default function CheckoutPage() {
       firstName: f.firstName.trim().length > 1,
       lastName: f.lastName.trim().length > 0,
       email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()),
-      city: f.city.trim().length > 1,
       /* The dial code comes from the picker, so this validates the SUBSCRIBER
          number only: 7 to 12 digits covers every country in the list without
          pulling in libphonenumber-js. India is the strict case at exactly 10. */
@@ -265,7 +276,7 @@ export default function CheckoutPage() {
     };
   }, [f]);
   const valid =
-    v.firstName && v.lastName && v.email && v.city && v.phone && v.occupation;
+    v.firstName && v.lastName && v.email && v.phone && v.occupation;
 
   const dial = COUNTRIES.find((c) => c.iso === f.country)?.dial ?? '+91';
   /* E.164 without the plus, which is what both Meta and Razorpay expect. */
@@ -275,7 +286,7 @@ export default function CheckoutPage() {
     e.preventDefault();
     setTouched(true);
     setFailed('');
-    if (!valid || !ack || busy) return;
+    if (!valid || busy) return;
     setBusy(true);
 
     /* Fired BEFORE the sheet opens rather than after payment, because this is
@@ -287,7 +298,6 @@ export default function CheckoutPage() {
       phone: e164,
       firstName: f.firstName.trim(),
       lastName: f.lastName.trim(),
-      city: f.city.trim(),
       country: f.country,
       occupation: f.occupation,
     });
@@ -304,7 +314,6 @@ export default function CheckoutPage() {
           lastName: f.lastName.trim(),
           email: f.email.trim(),
           phone: e164,
-          city: f.city.trim(),
           country: f.country,
           occupation: f.occupation,
           /* Sent SEPARATELY from the phone, which goes up as full E.164.
@@ -373,34 +382,22 @@ export default function CheckoutPage() {
 
   return (
     <div className="rn-pay">
-      {/* The VSL blueprint's first checkout element: charcoal trust strip,
-          three icon items separated by dots. Reassurance before navigation,
-          at the moment a card number is about to be typed. */}
-      <div className="checkout-announce" role="region" aria-label="Checkout trust">
-        <span className="checkout-announce-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <rect x="3" y="11" width="18" height="11" rx="2" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-          </svg>
-          Secure Checkout
+      <nav className="pay-steps" aria-label="Booking progress">
+        <span className="pay-step is-on">
+          <span className="pay-step-n">1</span>
+          Confirm your call
         </span>
-        <span className="checkout-announce-dot" aria-hidden />
-        <span className="checkout-announce-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M12 2l8 3v7c0 4.97-3.35 9.26-8 10-4.65-.74-8-5.03-8-10V5l8-3z" />
-            <polyline points="9 12 11 14 15 10" />
-          </svg>
-          1:1 With Dt. Rupali Nayak
+        <span className="pay-step-rail" aria-hidden />
+        <span className="pay-step">
+          <span className="pay-step-n">2</span>
+          Pick your time
         </span>
-        <span className="checkout-announce-dot" aria-hidden />
-        <span className="checkout-announce-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M9 12l2 2 4-4" />
-          </svg>
-          Razorpay Verified · 256-bit SSL
+        <span className="pay-step-rail" aria-hidden />
+        <span className="pay-step">
+          <span className="pay-step-n">3</span>
+          Call booked
         </span>
-      </div>
+      </nav>
 
       <section className="pay-body">
         <div className="wrap">
@@ -416,66 +413,16 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          <div className="pay-mast">
-            <span className="pay-pill">
-              <ShieldCheckIcon size={13} />
-              100% Money-Back Guarantee
-            </span>
-            <h1>
-              Start your <em>personalised</em> fertility plan
-            </h1>
-            <p className="pay-deck">
-              Your details go to Dt. Rupali Nayak so she can start from your
-              actual situation rather than assumptions.
-            </p>
-          </div>
-
           <div className="pay-grid">
-            {/* id is load-bearing: the mobile docked bar lives OUTSIDE this
-                form (it has to, to be position:fixed against the viewport
-                without the form's stacking context) and submits it by
-                `form="pay-form"`. That routes it through the same
-                startPayment, the same validation and the same busy guard, so
-                there is one payment path and not two to keep in step. */}
+            {/* id is load-bearing: the sticky bar lives outside this form and
+                submits it with form="pay-form", so there is one payment path. */}
             <form id="pay-form" className="pay-card" onSubmit={startPayment} noValidate>
               <p className="pay-eyebrow">YOUR DETAILS</p>
-              <h2>Where should we reach you?</h2>
-              <p className="pay-hint">
-                Rupali&rsquo;s team uses these to arrange your booking and to
-                send you the receipt.
-              </p>
-
-              {/* THE ONE INSTRUCTION THAT HAS TO LAND BEFORE PAYMENT. It sits
-                  ABOVE the fields, not beside the button: by the time someone
-                  is on the button they are committing, and this is a thing
-                  they need to know while they still have attention for it.
-                  Razorpay's handler is what navigates to /book-a-call, so the
-                  gap between "payment succeeded" and "calendar opens" is real
-                  and a closed tab lands a paid buyer with no slot. */}
-              <div className="pay-note" role="note">
-                <span className="pay-note-chip" aria-hidden>
-                  <AlertIcon size={13} />
-                </span>
-                <p>
-                  <strong>
-                    Important: please don&rsquo;t close this page after paying.
-                  </strong>{' '}
-                  The moment your payment succeeds, please wait up to{' '}
-                  <strong>10 seconds</strong> without closing or refreshing this
-                  tab. You&rsquo;ll then be taken automatically to the calendar
-                  to pick your <strong>preferred date and time</strong>.{' '}
-                  <strong>
-                    Leaving early may stop your booking from being completed.
-                  </strong>
-                </p>
-              </div>
+              <p className="pay-hint">Your booking confirmation is sent here.</p>
 
               <div className="pay-fields">
-                {/* First and last are SEPARATE fields, not one "Full name"
-                    split on a space. Splitting guesses: it hands a two-word
-                    surname to the first name, and gives a single-word entry no
-                    last name at all. Meta hashes fn and ln independently, so a
-                    bad guess is a permanently worse match. */}
+                {/* Separate fields, not one "Full name" split on a space: Meta
+                    hashes fn and ln independently, so a bad split is a worse match. */}
                 <div className="pay-two">
                   <Field
                     label="First name"
@@ -505,22 +452,6 @@ export default function CheckoutPage() {
                   value={f.email}
                   onChange={(x) => setF((s) => ({ ...s, email: x }))}
                   bad={touched && !v.email}
-                  note="Your receipt and booking details go here."
-                />
-
-                {/* City and country are on this form because they are Meta
-                    match keys (ct and country), and city hashing strips spaces
-                    and punctuation, so "New Delhi" and "newdelhi" hash the
-                    same. Every field here is here to be SENT, not to be
-                    collected. */}
-                <Field
-                  label="Town / City"
-                  type="text"
-                  autoComplete="address-level2"
-                  placeholder="Your town or city"
-                  value={f.city}
-                  onChange={(x) => setF((s) => ({ ...s, city: x }))}
-                  bad={touched && !v.city}
                 />
 
                 <label>
@@ -548,9 +479,6 @@ export default function CheckoutPage() {
                       aria-invalid={(touched && !v.phone) || undefined}
                     />
                   </div>
-                  <span className="f-note">
-                    Rupali&rsquo;s team will contact you on this number.
-                  </span>
                 </label>
 
                 {/* A div, not a label: a label re-clicks the button inside it,
@@ -565,81 +493,54 @@ export default function CheckoutPage() {
                     onChange={(x) => setF((s) => ({ ...s, occupation: x }))}
                     bad={touched && !v.occupation}
                   />
-                  <span className="f-note">
-                    So your plan is built around the hours you actually have.
-                  </span>
                 </div>
               </div>
 
               <BumpOffer on={bump} onChange={setBump} />
 
-              {/* The same promise as the note above, asked for rather than
-                  told, at the moment of paying. Its own line of error text and
-                  not the fields' one: "add your name and a valid number" is
-                  useless feedback to someone whose only miss is the tick. */}
-              <label className="pay-ack">
-                <input
-                  type="checkbox"
-                  checked={ack}
-                  onChange={(e) => setAck(e.target.checked)}
-                  aria-invalid={(touched && !ack) || undefined}
-                />
-                <span>
-                  I understand that after payment, I&rsquo;ll wait up to{' '}
-                  <strong>10 seconds</strong> for the booking page to open, then
-                  pick my preferred date and time.
-                </span>
-              </label>
-
               {touched && !valid && (
                 <p className="pay-error">
-                  Please add your name, a working email, your city, a valid
-                  number and choose one option.
-                </p>
-              )}
-              {touched && valid && !ack && (
-                <p className="pay-error">
-                  Please tick the box above so we know to expect you on the
-                  booking page.
+                  Please add your name, a working email, a valid number and
+                  choose one option.
                 </p>
               )}
               {failed && <p className="pay-error">{failed}</p>}
 
-              <button type="submit" className="pay-cta" disabled={busy}>
-                {busy ? <span>Taking you to payment</span> : <CtaLabel total={totalLabel} />}
+              {/* Razorpay's handler is what opens the calendar, so a buyer who
+                  closes the tab on "success" is paid with no slot. */}
+              <p className="pay-wait">
+                <ClockIcon />
+                <span>After paying, stay on this page. Your calendar opens within 10 seconds.</span>
+              </p>
+
+              <button type="submit" className="pay-cta" disabled={busy} ref={ctaRef}>
+                {busy ? <span>Opening payment</span> : <CtaLabel total={totalLabel} />}
                 <span className="arrow" aria-hidden>
                   <ArrowRightIcon size={13} />
                 </span>
               </button>
 
-              {/* THE THREE POINTERS. House standard under every checkout CTA.
-                  The third is a LINK to the refund policy rather than the
-                  refund line in words, because whether the ₹97 is refundable
-                  is one of the commercial facts nobody has confirmed. Writing
-                  "fully refundable" or "non-refundable" here would invent a
-                  term the client has not agreed. */}
-              <div className="pay-points">
-                <span>
+              <ul className="pay-points">
+                <li>
                   <LockIcon />
-                  Razorpay Secured
-                </span>
-                <span className="sep" aria-hidden>
-                  &middot;
-                </span>
-                <span>SSL Encrypted</span>
-                <span className="sep" aria-hidden>
-                  &middot;
-                </span>
-                <span>
-                  <Link href="/refund">Refund &amp; cancellation policy</Link>
-                </span>
-              </div>
+                  Secure Razorpay checkout
+                </li>
+                <li>
+                  <CardIcon />
+                  UPI, cards, netbanking
+                </li>
+                <li>
+                  <CheckIcon size={12} />
+                  One-time booking fee
+                </li>
+              </ul>
 
               <p className="pay-privacy">
                 Your personal data is used to process this payment, to arrange
                 your booking, and for the purposes described in our{' '}
                 <Link href="/privacy">privacy policy</Link>. Your health
-                information is handled under the same policy.
+                information is handled under the same policy. See our{' '}
+                <Link href="/refund">refund &amp; cancellation policy</Link>.
               </p>
 
               <div className="pay-methods">
@@ -649,39 +550,30 @@ export default function CheckoutPage() {
             </form>
 
             <div className="pay-sum-col">
-              <OrderSummary bump={bump} onRemoveBump={() => setBump(false)} total={totalLabel} />
+              <WhoPanel bump={bump} onRemoveBump={() => setBump(false)} total={totalLabel} />
             </div>
           </div>
+
+          <p className="pay-back">
+            <Link href="/">Back to the page</Link>
+          </p>
         </div>
       </section>
 
-      {/* ── THE MOBILE DOCKED BAR ────────────────────────────────────────
-          Below 1000px the layout is one column and the summary column stops
-          being sticky, so the price and the action both scroll away while
-          the fields are being filled. This puts them back. It is NOT the
-          landing page's StickyCta: that bar's job is to send someone to
-          /checkout, which is where this reader already is. */}
-      <div className="pay-stuck" aria-hidden={busy ? true : undefined}>
-        {/* The same bump state as the card in the form, so ticking either
-            ticks both and the total below moves with it. */}
-        <label className={`pay-stuck-bump${bump ? ' is-on' : ''}`}>
-          <input type="checkbox" checked={bump} onChange={(e) => setBump(e.target.checked)} />
-          <span>
-            <b>Add {BUMP_TITLE}</b> &middot; +{bumpLabel}
+      {/* Phones only, and only while the inline button is off screen. */}
+      <div className={`pay-stuck${stuck ? ' is-on' : ''}`} aria-hidden={!stuck}>
+        <button
+          type="submit"
+          form="pay-form"
+          className="pay-stuck-go"
+          disabled={busy}
+          tabIndex={stuck ? 0 : -1}
+        >
+          {busy ? <span>Opening payment</span> : <CtaLabel total={totalLabel} />}
+          <span className="arrow" aria-hidden>
+            <ArrowRightIcon size={12} />
           </span>
-        </label>
-        <div className="pay-stuck-inner">
-          <span className="pay-stuck-fig">
-            <span className="pay-stuck-cap">Total due today</span>
-            <strong>{totalLabel}</strong>
-          </span>
-          <button type="submit" form="pay-form" className="pay-stuck-go" disabled={busy}>
-            {busy ? <span>Taking you to payment</span> : <CtaLabel total={totalLabel} />}
-            <span className="arrow" aria-hidden>
-              <ArrowRightIcon size={12} />
-            </span>
-          </button>
-        </div>
+        </button>
       </div>
 
       <SiteFooter />
@@ -706,13 +598,11 @@ function readToken(name: string, fallback: string): string {
 }
 
 /**
- * THE ORDER SUMMARY. One line item, its real price, and no invented value
- * stack: nothing inside the offer has been priced, and "worth ₹4,500" against
- * an unnamed step would be inventing a client fact on a live sales page.
- *
- * Below 1000px: the eyebrow, the lead item and the scope note only.
+ * Who the call is with, and what the fee covers. On a phone it sits above the
+ * form with the list collapsed; from 1000px it is the sticky right column with
+ * the list open and the running total under it.
  */
-function OrderSummary({
+function WhoPanel({
   bump,
   onRemoveBump,
   total,
@@ -721,106 +611,131 @@ function OrderSummary({
   onRemoveBump: () => void;
   total: string;
 }) {
-  // Mobile only: the green scope note starts minimised, the lead item stays
-  // visible with the chevron inside it. Above 1000px the chevron is hidden (see checkout.css).
-  const [open, setOpen] = useState(false);
   return (
-    <div className={`sum${open ? ' is-open' : ''}`}>
-      <div className="sum-head">
-        <p className="pay-eyebrow">ORDER SUMMARY</p>
-        <span className="sum-title">What you are paying for</span>
-      </div>
-      <div className="sum-lead sum-lead-main" onClick={() => setOpen((v) => !v)}>
+    <div className="who">
+      <header className="who-card">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          className="sum-lead-chip"
+          className="who-photo"
           src={asset('/rupali.jpeg')}
-          alt=""
-          aria-hidden
-          width={52}
-          height={52}
+          alt="Dt. Rupali Nayak"
+          width={84}
+          height={84}
         />
-        <span className="sum-lead-body">
-          <b>{START_TITLE}</b>
-          <span>With Dt. Rupali Nayak, clinical dietitian</span>
-        </span>
-        <span className="sum-lead-price">{feeLabel}</span>
-        <button
-          type="button"
-          className="sum-toggle"
-          aria-expanded={open}
-          aria-controls="sum-scope"
-          aria-label={open ? 'Hide what this covers' : 'Show what this covers'}
-        >
-          <svg className="sum-toggle-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
-      </div>
-
-      {bump && (
-        <div className="sum-lead sum-bump">
-          <span className="sum-bump-chip" aria-hidden>
-            <GuidesIcon />
-          </span>
-          <span className="sum-lead-body">
-            <b>{BUMP_TITLE}</b>
-            <span>
-              One-time add-on &middot;{' '}
-              <button type="button" className="sum-bump-remove" onClick={onRemoveBump}>
-                Remove
-              </button>
-            </span>
-          </span>
-          <span className="sum-lead-price">{bumpLabel}</span>
-        </div>
-      )}
-
-      <div className="sum-details">
-        <p className="sum-sub">WHAT IS INCLUDED</p>
-        {START_COVERS.length > 0 ? (
-          <ul className="sum-covers">
-            {START_COVERS.map((c) => (
-              <li key={c}>
-                <span className="ck" aria-hidden>
-                  <CheckIcon size={10} />
-                </span>
-                <span>{c}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="sum-tap">
-            [TO CONFIRM: the line items this {feeLabel} includes. Nothing is
-            listed here until Fit With Rupali supplies them.]
+        <div className="who-body">
+          <span className="who-eyebrow">Your consultation is with</span>
+          <h1 className="who-name">Dt. Rupali Nayak</h1>
+          <p className="who-role">Clinical Dietitian · 10+ years</p>
+          <p className="who-cred">
+            Guided <strong>2,000+</strong> fertility journeys with <strong>PCOS</strong>,{' '}
+            <strong>low AMH</strong>, <strong>thyroid</strong> and <strong>irregular cycles</strong>, across India,
+            the USA, UK, Canada, Australia and the Middle East.
           </p>
+        </div>
+      </header>
+
+      <Included />
+
+      <div className="who-desk">
+        {bump && (
+          <div className="sum-lead sum-bump">
+            <span className="sum-bump-chip" aria-hidden>
+              <GuidesIcon />
+            </span>
+            <span className="sum-lead-body">
+              <b>{BUMP_TITLE}</b>
+              <span>
+                One-time add-on &middot;{' '}
+                <button type="button" className="sum-bump-remove" onClick={onRemoveBump}>
+                  Remove
+                </button>
+              </span>
+            </span>
+            <span className="sum-lead-price">{bumpLabel}</span>
+          </div>
         )}
-      </div>
-
-      <div className="sum-rule" />
-
-      <div className="sum-total">
-        <span className="sum-total-label">Total</span>
-        <span className="sum-total-fig">{total}</span>
-      </div>
-
-      <div className="sum-method">
-        <CardIcon />
-        <span>
-          <b>UPI &middot; Cards &middot; NetBanking</b>
-          <span>Paid securely through Razorpay.</span>
-        </span>
-      </div>
-
-      {/* THE SCOPE LINE, and the most load-bearing sentence on this page. The
-          likeliest chargeback on this funnel is a buyer who pays ₹97 and
-          believes they have joined the 90-day programme. It is a placeholder
-          because the client has not said which it is. */}
-      <div className="sum-scope" id="sum-scope">
-        <b>What this {feeLabel} covers</b>
-        <p>{START_SCOPE}</p>
+        <div className="sum-total">
+          <span className="sum-total-label">Total</span>
+          <span className="sum-total-fig">{total}</span>
+        </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * <details> hides its children through UA behaviour CSS cannot reliably
+ * override, so `open` is driven from a media query: closed on a phone, open
+ * and not clickable from 1000px.
+ */
+function Included() {
+  const [open, setOpen] = useState(false);
+  const [locked, setLocked] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1000px)');
+    const apply = () => {
+      setLocked(mq.matches);
+      setOpen(mq.matches);
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+
+  return (
+    <details className={`inc${locked ? ' is-locked' : ''}`} open={open}>
+      <summary
+        className="inc-sum"
+        onClick={(e) => {
+          e.preventDefault();
+          if (!locked) setOpen((o) => !o);
+        }}
+      >
+        <span>What&rsquo;s included in your {feeLabel} consultation</span>
+        <svg
+          className="inc-chev"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </summary>
+      <ol className="inc-list">
+        {INCLUDED.map((i) => (
+          <li key={i.n}>
+            <span className="inc-n">{i.n}</span>
+            <span>
+              <b>{i.t}</b>
+              <span>{i.d}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg
+      className="pay-wait-ic"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
   );
 }
 
@@ -854,12 +769,12 @@ function GuidesIcon() {
 /* No list price on this offer, so the fee stands alone: no strike, no % off.
    The figure is the live total, so it moves with the add-on. */
 function CtaLabel({ total }: { total: string }) {
-  return <span>Book My Consultation Now - {total}</span>;
+  return <span>Pay {total} &amp; Pick My Slot</span>;
 }
 
 /**
- * THE BUMP OFFER. One card, one decision: the footer bar is the toggle and
- * the summary's "Remove" undoes it. Unticked by default.
+ * THE BUMP OFFER. One card, one decision; the desktop summary's "Remove"
+ * undoes it. Unticked by default.
  */
 function BumpOffer({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -874,6 +789,7 @@ function BumpOffer({ on, onChange }: { on: boolean; onChange: (v: boolean) => vo
           <span className="bump-price">+ {bumpLabel}</span>
         </div>
         <p className="bump-head">{BUMP_HEADLINE}</p>
+        <p className="bump-sub">{BUMP_SUB}</p>
         <ul className="bump-list">
           {BUMP_ITEMS.map((it) => (
             <li key={it.title}>
@@ -891,7 +807,7 @@ function BumpOffer({ on, onChange }: { on: boolean; onChange: (v: boolean) => vo
       <label className="bump-toggle">
         <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
         <span>
-          {on ? `Added to your order · ${bumpLabel}` : `Tap to add for ${bumpLabel} more`}
+          {on ? `Added to your order · ${bumpLabel}` : `Yes, add all 4 guides for ${bumpLabel} (one-time)`}
         </span>
       </label>
     </div>

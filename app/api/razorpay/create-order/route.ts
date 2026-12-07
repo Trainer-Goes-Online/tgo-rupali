@@ -54,7 +54,7 @@ export async function POST(req: Request) {
   const bump = body.bump === true;
   const amountPaise = CHECKOUT_CONFIG.amountPaise + (bump ? CHECKOUT_CONFIG.bumpPaise : 0);
 
-  if (!firstName || !lastName || !email || !phone || !city) {
+  if (!firstName || !lastName || !email || !phone) {
     return NextResponse.json({ ok: false, reason: 'missing-fields' }, { status: 400 });
   }
 
