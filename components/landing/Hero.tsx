@@ -1,4 +1,4 @@
-import { feeLabel } from '@/lib/site';
+import { feeLabel, inrLabel, percentOff, site } from '@/lib/site';
 import { CtaLockup } from '@/components/shared/CtaLockup';
 import { ArrowDownIcon } from '@/components/shared/icons';
 import { VslFrame } from './VslFrame';
@@ -45,6 +45,8 @@ const STATS = [
   { k: '95%', v: 'Success Rate' },
   { k: feeLabel, v: 'To Start', price: true },
 ] as const;
+
+const OFF = percentOff(site.regularInr, site.feeInr);
 
 export function Hero() {
   return (
@@ -115,8 +117,16 @@ export function Hero() {
         <div className="sdp-cred-row" data-sdp-reveal style={{ '--d': '.34s' } as React.CSSProperties}>
           {STATS.map((s) => (
             <div className={`sdp-cred-card${'price' in s && s.price ? ' is-price' : ''}`} key={s.v}>
-              <div className="sdp-cred-num">{s.k}</div>
+              <div className="sdp-cred-num">
+                {'price' in s && OFF > 0 && (
+                  <s className="sdp-cred-was" aria-label={`Regular price ${inrLabel(site.regularInr)}`}>
+                    {inrLabel(site.regularInr)}
+                  </s>
+                )}
+                {s.k}
+              </div>
               <div className="sdp-cred-lbl">{s.v}</div>
+              {'price' in s && OFF > 0 && <span className="sdp-cred-off">{OFF}% off</span>}
             </div>
           ))}
         </div>

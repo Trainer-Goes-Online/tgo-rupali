@@ -26,6 +26,9 @@ export const START_COVERS: string[] = [
 export const START_SCOPE =
   'The ₹97 books your consultation with Rupali. Whether to enrol in the 90-Day Fertility Programme is decided after your consultation.';
 
+/** The line on the checkout's offer strip. Blank it when the offer ends. */
+export const CHECKOUT_OFFER_LINE = 'Limited-time New Year offer';
+
 /* THE PROGRAMME FEE IS DELIBERATELY NOT HERE (Atul, 23 Sep 2026: "we never
    tell the program fee in the vsl"). This site sells ONE thing, the ₹97
    consultation. The 90-day programme is priced and sold on the call, so its
