@@ -24,8 +24,8 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { business, bumpLabel, feeLabel, inrLabel, site } from '@/lib/site';
-import { OFFER_PENDING, START_TITLE } from '@/lib/offer';
+import { business, bumpLabel, feeLabel, inrLabel, percentOff, site } from '@/lib/site';
+import { CHECKOUT_OFFER_LINE, OFFER_PENDING, START_TITLE } from '@/lib/offer';
 import { collectSignals } from '@/lib/client-signals';
 import {
   trackAddToCart,
@@ -33,6 +33,7 @@ import {
   trackInitiateCheckout,
 } from '@/lib/track';
 import { asset } from '@/components/shared/asset-version';
+import { CheckoutConfetti } from '@/components/shared/CheckoutConfetti';
 import { SiteFooter } from '@/components/shared/SiteFooter';
 import { PaymentLogos } from '@/components/shared/PaymentLogos';
 import {
@@ -235,7 +236,15 @@ export default function CheckoutPage() {
   const [failed, setFailed] = useState('');
   /* Off by default: a pre-ticked add-on is a chargeback waiting to happen. */
   const [bump, setBump] = useState(false);
-  const totalLabel = inrLabel(site.feeInr + (bump ? site.bumpInr : 0));
+  /* Only the consultation is discounted, so the add-on counts at full price on
+     both sides and the % off stays true for the total actually shown. */
+  const addOn = bump ? site.bumpInr : 0;
+  const price: Price = {
+    total: inrLabel(site.feeInr + addOn),
+    was: inrLabel(site.regularInr + addOn),
+    off: percentOff(site.regularInr + addOn, site.feeInr + addOn),
+    saved: inrLabel(site.regularInr - site.feeInr),
+  };
 
   /* The sticky button shows only while the inline one is off screen, so the
      page never shows two copies of the same CTA at once. */
@@ -382,6 +391,8 @@ export default function CheckoutPage() {
 
   return (
     <div className="rn-pay">
+      <CheckoutConfetti />
+      <OfferStrip />
       <nav className="pay-steps" aria-label="Booking progress">
         <span className="pay-step is-on">
           <span className="pay-step-n">1</span>
@@ -514,7 +525,7 @@ export default function CheckoutPage() {
               </p>
 
               <button type="submit" className="pay-cta" disabled={busy} ref={ctaRef}>
-                {busy ? <span>Opening payment</span> : <CtaLabel total={totalLabel} />}
+                {busy ? <span>Opening payment</span> : <CtaLabel price={price} />}
                 <span className="arrow" aria-hidden>
                   <ArrowRightIcon size={13} />
                 </span>
@@ -550,7 +561,7 @@ export default function CheckoutPage() {
             </form>
 
             <div className="pay-sum-col">
-              <WhoPanel bump={bump} onRemoveBump={() => setBump(false)} total={totalLabel} />
+              <WhoPanel bump={bump} onRemoveBump={() => setBump(false)} price={price} />
             </div>
           </div>
 
@@ -569,7 +580,7 @@ export default function CheckoutPage() {
           disabled={busy}
           tabIndex={stuck ? 0 : -1}
         >
-          {busy ? <span>Opening payment</span> : <CtaLabel total={totalLabel} />}
+          {busy ? <span>Opening payment</span> : <CtaLabel price={price} />}
           <span className="arrow" aria-hidden>
             <ArrowRightIcon size={12} />
           </span>
@@ -605,11 +616,11 @@ function readToken(name: string, fallback: string): string {
 function WhoPanel({
   bump,
   onRemoveBump,
-  total,
+  price,
 }: {
   bump: boolean;
   onRemoveBump: () => void;
-  total: string;
+  price: Price;
 }) {
   return (
     <div className="who">
@@ -656,8 +667,21 @@ function WhoPanel({
         )}
         <div className="sum-total">
           <span className="sum-total-label">Total</span>
-          <span className="sum-total-fig">{total}</span>
+          <span className="sum-total-price">
+            {price.off > 0 && (
+              <>
+                <Was>{price.was}</Was>
+                <span className="off-pill">{price.off}% off</span>
+              </>
+            )}
+            <span className="sum-total-fig">{price.total}</span>
+          </span>
         </div>
+        {price.off > 0 && (
+          <p className="sum-saved">
+            You save {price.saved} with this offer
+          </p>
+        )}
       </div>
     </div>
   );
@@ -692,7 +716,10 @@ function Included() {
           if (!locked) setOpen((o) => !o);
         }}
       >
-        <span>What&rsquo;s included in your {feeLabel} consultation</span>
+        <span>
+          What&rsquo;s included in your{' '}
+          {site.regularInr > site.feeInr && <Was>{inrLabel(site.regularInr)}</Was>} {feeLabel} consultation
+        </span>
         <svg
           className="inc-chev"
           viewBox="0 0 24 24"
@@ -766,10 +793,47 @@ function GuidesIcon() {
   );
 }
 
-/* No list price on this offer, so the fee stands alone: no strike, no % off.
-   The figure is the live total, so it moves with the add-on. */
-function CtaLabel({ total }: { total: string }) {
-  return <span>Pay {total} &amp; Pick My Slot</span>;
+type Price = { total: string; was: string; off: number; saved: string };
+
+/** A struck price, announced as the regular price to a screen reader. */
+function Was({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <span className="sr-only">Regular price </span>
+      <s className="was">{children}</s>
+      <span className="sr-only">, now </span>
+    </>
+  );
+}
+
+/**
+ * The offer, first thing on the page on every device. The regular price and
+ * the discount appear only on the checkout, never on the landing page.
+ */
+function OfferStrip() {
+  const off = percentOff(site.regularInr, site.feeInr);
+  if (!CHECKOUT_OFFER_LINE && !off) return null;
+  return (
+    <div className="pay-offer">
+      {CHECKOUT_OFFER_LINE && <span className="pay-offer-line">{CHECKOUT_OFFER_LINE}</span>}
+      {off > 0 && (
+        <span className="pay-offer-price">
+          <Was>{inrLabel(site.regularInr)}</Was>
+          <b>{feeLabel}</b>
+          <span className="off-pill">{off}% off</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/* The figure is the live total, so it moves with the add-on. */
+function CtaLabel({ price }: { price: Price }) {
+  return (
+    <span>
+      Pay {price.off > 0 && <Was>{price.was}</Was>} {price.total} &amp; Pick My Slot
+    </span>
+  );
 }
 
 /**

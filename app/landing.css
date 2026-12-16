@@ -1177,10 +1177,11 @@
 .sdp-stuck-trust .trust-ic { display: inline-flex; color: var(--brand-bright); }
 .sdp-root .sdp-stuck-go {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  width: auto; min-width: 420px; max-width: 620px; min-height: 46px;
+  /* One line above 640px: the label never wraps and the pill grows to fit it. */
+  width: auto; min-width: 420px; max-width: 100%; min-height: 46px; white-space: nowrap;
   padding: 12px 24px 11px; border-radius: 999px;
   background: var(--grad-cta); color: var(--cta-ink);
-  font-family: var(--fb); font-weight: 800; text-transform: uppercase; font-size: 16px; letter-spacing: .05em; line-height: 1.2;
+  font-family: var(--fb); font-weight: 800; text-transform: uppercase; font-size: min(16px, calc((100vw - 130px) / 36)); letter-spacing: .05em; line-height: 1.2;
   box-shadow: var(--glow-cta), var(--inset-hi);
   transition: transform .2s, filter .2s;
 }
