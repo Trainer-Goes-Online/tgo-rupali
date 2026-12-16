@@ -623,6 +623,18 @@
 /* the price is the one lit value moment in the table (C3): raspberry, the
    action colour, because it is the number the button is about */
 .sdp-cred-card.is-price .sdp-cred-num { color: var(--accent-word); }
+/* the regular price, struck, beside the fee; sized in em so it scales with it */
+.sdp-cred-was {
+  margin-right: .4em; font-family: var(--fb); font-size: .56em; font-weight: 600;
+  letter-spacing: 0; color: var(--muted); vertical-align: .16em;
+  text-decoration: line-through; text-decoration-thickness: 1.5px;
+}
+.sdp-cred-card.is-price .sdp-cred-num { white-space: nowrap; }
+.sdp-cred-off {
+  display: inline-block; margin-top: 7px; padding: 3px 9px; border-radius: 999px;
+  background: var(--brand); color: #fff;
+  font-family: var(--fb); font-size: 11px; font-weight: 800; line-height: 1.3; white-space: nowrap;
+}
 .sdp-cred-lbl {
   font-family: var(--fb); font-size: 10.5px; font-weight: 700;
   color: var(--muted); letter-spacing: .1em; text-transform: uppercase; line-height: 1.3;

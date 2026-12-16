@@ -807,8 +807,7 @@ function Was({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The offer, first thing on the page on every device. The regular price and
- * the discount appear only on the checkout, never on the landing page.
+ * The offer, first thing on the page on every device.
  */
 function OfferStrip() {
   const off = percentOff(site.regularInr, site.feeInr);

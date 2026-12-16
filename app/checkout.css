@@ -45,7 +45,7 @@
   width: 3px; height: 3px; border-radius: 50%; background: rgba(var(--brand-rgb), .6);
 }
 
-/* ── THE OFFER STRIP and the struck price. Checkout only. ─────────── */
+/* ── THE OFFER STRIP and the struck price. ─────────── */
 .rn-pay .pay-offer {
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
   gap: 6px 16px; padding: 11px 16px;

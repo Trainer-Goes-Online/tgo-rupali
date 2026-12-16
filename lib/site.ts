@@ -58,9 +58,10 @@ export const site = {
   /** LAUNCH's half of the funnel; every CTA on the landing page links here. */
   checkoutUrl: '/checkout',
   feeInr: Number(process.env.NEXT_PUBLIC_START_FEE ?? '97') || 97,
-  /** The regular price, shown struck out beside the fee ON THE CHECKOUT ONLY.
+  /** The regular price, shown struck out beside the fee on the landing hero
+   *  and the checkout. Legal pages and the paid confirmation state the fee alone.
    *  Display only: it never reaches Razorpay or any tracked value. At or below
-   *  feeInr, every strike and % off on the checkout disappears. */
+   *  feeInr, every strike and % off disappears. */
   regularInr: Number(process.env.NEXT_PUBLIC_REGULAR_FEE ?? '497') || 497,
   /** The checkout's one-time add-on (the 4 fertility guides). Its own
    *  variable so it can be repriced without touching the start fee. */
