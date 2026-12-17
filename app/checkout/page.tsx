@@ -35,6 +35,7 @@ import {
 import { asset } from '@/components/shared/asset-version';
 import { CheckoutConfetti } from '@/components/shared/CheckoutConfetti';
 import { SiteFooter } from '@/components/shared/SiteFooter';
+import { CHRISTMAS_BAR, ChristmasBar } from './ChristmasBar';
 import { PaymentLogos } from '@/components/shared/PaymentLogos';
 import {
   ArrowRightIcon,
@@ -390,7 +391,8 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="rn-pay">
+    <div className={CHRISTMAS_BAR ? 'rn-pay sm-xmas' : 'rn-pay'}>
+      {CHRISTMAS_BAR && <ChristmasBar />}
       <CheckoutConfetti />
       <OfferStrip />
       <nav className="pay-steps" aria-label="Booking progress">
